@@ -8,12 +8,19 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Quick QuickControls2 Location Positioning Sql)
 
-
 qt_add_executable(appBibileMap
     main.cpp
     DatabaseManager.cpp
     DatabaseManager.h
+    core/PlaceClusterEngine.cpp
+    core/PlaceClusterEngine.h
+    core/RouteRepository.cpp
+    core/RouteRepository.h
     resources.qrc
+)
+
+set_source_files_properties(theme/Theme.qml PROPERTIES
+    QT_QML_SINGLETON_TYPE TRUE
 )
 
 qt_add_qml_module(appBibileMap
@@ -21,12 +28,15 @@ qt_add_qml_module(appBibileMap
     VERSION 1.0
     QML_FILES
         Main.qml
-        BibleMapView.qml
-        MapComponent.qml
-        BiblePage.qml
-        SearchBarView.qml
-        ActionButtuon.qml
-        ImageButton.qml
+        theme/Theme.qml
+        views/MapPage.qml
+        views/BibleReaderPage.qml
+        components/MapCanvas.qml
+        components/MapControls.qml
+        components/SearchOverlay.qml
+        components/PlaceDetailView.qml
+        components/RouteGuideBar.qml
+        components/VerseSelectorSheet.qml
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

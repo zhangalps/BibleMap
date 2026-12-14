@@ -2,116 +2,220 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtCore
+import "theme"
+import "views"
 
 ApplicationWindow {
     id: window
     visible: true
-    width: 400
-    height: 600
-    title: "Bible Map App"
+    width: 960
+    height: 680
+    minimumWidth: 360
+    minimumHeight: 540
+    title: "Bible Map - 圣经地图"
+    color: Theme.surface
 
-    Settings {
-        id: appSettings
-        property string lastBook: "Gen"
-        property int lastChapter: 1
-        property int lastVerse: 1
-    }
-
+    readonly property bool isWide: width >= Theme.wideBreakpoint
     property int currentTabIndex: 0
 
     function openBibleAt(book, chapter, verse) {
-        appSettings.lastBook = book;
-        appSettings.lastChapter = chapter;
-        appSettings.lastVerse = verse;
         currentTabIndex = 1;
-        if (biblePage.item) {
-            biblePage.item.forceLoadVerses(book, chapter, verse);
+        if (biblePageLoader.item) {
+            biblePageLoader.item.forceLoadVerses(book, chapter, verse, true);
         }
     }
 
-    StackLayout {
-        id: stackLayout
+    function handleBackNavigation() {
+        if (currentTabIndex === 0 && mapPage.hasOpenOverlay()) {
+            mapPage.closeTopOverlay();
+            return true;
+        }
+        if (currentTabIndex === 1 && biblePageLoader.item) {
+            if (biblePageLoader.item.hasOpenOverlay()) {
+                biblePageLoader.item.closeTopOverlay();
+                return true;
+            }
+            if (biblePageLoader.item.cameFromMap) {
+                currentTabIndex = 0;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Back]
+        onActivated: window.handleBackNavigation()
+    }
+
+    onClosing: function(close) {
+        if (window.handleBackNavigation()) {
+            close.accepted = false;
+        }
+    }
+
+    RowLayout {
         anchors.fill: parent
-        currentIndex: currentTabIndex
+        spacing: 0
 
-        BibleMapView {
-            id: mapView
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-        }
-
-        Loader {
-            id: biblePage
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            source: "BiblePage.qml"
-        }
-    }
-
-    footer: Rectangle {
-        width: parent.width
-        height: 60
-        color: "white"
-        
+        // Desktop Left Navigation Rail
         Rectangle {
-            width: parent.width
-            height: 1
-            color: "#eeeeee"
-            anchors.top: parent.top
-        }
+            visible: window.isWide
+            Layout.preferredWidth: Theme.navRailWidth
+            Layout.fillHeight: true
+            color: Theme.surface
 
-        RowLayout {
-            anchors.fill: parent
-            spacing: 0
+            Rectangle {
+                width: 1
+                height: parent.height
+                color: Theme.border
+                anchors.right: parent.right
+            }
 
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Image {
-                        source: currentTabIndex === 0 ? "qrc:/resource/map_selected.svg" : "qrc:/resource/map.svg"
-                        width: 24
-                        height: 24
-                        sourceSize: Qt.size(24, 24)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                    }
-                    Text {
-                        text: "地图"
-                        font.pixelSize: 12
-                        color: currentTabIndex === 0 ? "#2C68E6" : "#888888"
-                        anchors.horizontalCenter: parent.horizontalCenter
+            ColumnLayout {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.topMargin: 16
+                spacing: 12
+
+                Repeater {
+                    model: [
+                        { label: "地图", icon: "qrc:/resource/map.svg", iconSel: "qrc:/resource/map_selected.svg" },
+                        { label: "圣经", icon: "qrc:/resource/bible.svg", iconSel: "qrc:/resource/bible_selected.svg" }
+                    ]
+                    delegate: Item {
+                        Layout.fillWidth: true
+                        height: 60
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 52
+                            height: 52
+                            radius: Theme.radiusMedium
+                            color: window.currentTabIndex === index ? Theme.primaryLight : (railArea.containsMouse ? Theme.surfaceHover : "transparent")
+                        }
+
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            Image {
+                                source: window.currentTabIndex === index ? modelData.iconSel : modelData.icon
+                                width: 22
+                                height: 22
+                                sourceSize: Qt.size(22, 22)
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
+
+                            Text {
+                                text: modelData.label
+                                font.pixelSize: 11
+                                font.bold: window.currentTabIndex === index
+                                color: window.currentTabIndex === index ? Theme.primary : Theme.textSecondary
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
+                        }
+
+                        MouseArea {
+                            id: railArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: window.currentTabIndex = index
+                        }
                     }
                 }
-                TapHandler {
-                    onTapped: currentTabIndex = 0
+            }
+        }
+
+        // Main Content + Mobile Bottom Bar
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: window.currentTabIndex
+
+                MapPage {
+                    id: mapPage
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    onOpenBibleRequested: function(book, ch, v) { window.openBibleAt(book, ch, v); }
+                }
+
+                Loader {
+                    id: biblePageLoader
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    source: "views/BibleReaderPage.qml"
                 }
             }
 
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Image {
-                        source: currentTabIndex === 1 ? "qrc:/resource/bible_selected.svg" : "qrc:/resource/bible.svg"
-                        width: 24
-                        height: 24
-                        sourceSize: Qt.size(24, 24)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                    }
-                    Text {
-                        text: "圣经"
-                        font.pixelSize: 12
-                        color: currentTabIndex === 1 ? "#2C68E6" : "#888888"
-                        anchors.horizontalCenter: parent.horizontalCenter
-                    }
+            Connections {
+                target: biblePageLoader.item
+                ignoreUnknownSignals: true
+                function onReturnToMapRequested() {
+                    window.currentTabIndex = 0;
                 }
-                TapHandler {
-                    onTapped: currentTabIndex = 1
+            }
+
+            // Mobile Bottom Navigation Bar
+            Rectangle {
+                visible: !window.isWide
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.bottomNavHeight
+                color: Theme.surface
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Theme.border
+                    anchors.top: parent.top
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 0
+
+                    Repeater {
+                        model: [
+                            { label: "地图", icon: "qrc:/resource/map.svg", iconSel: "qrc:/resource/map_selected.svg" },
+                            { label: "圣经", icon: "qrc:/resource/bible.svg", iconSel: "qrc:/resource/bible_selected.svg" }
+                        ]
+                        delegate: Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 4
+
+                                Image {
+                                    source: window.currentTabIndex === index ? modelData.iconSel : modelData.icon
+                                    width: 22
+                                    height: 22
+                                    sourceSize: Qt.size(22, 22)
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
+
+                                Text {
+                                    text: modelData.label
+                                    font.pixelSize: 12
+                                    font.bold: window.currentTabIndex === index
+                                    color: window.currentTabIndex === index ? Theme.primary : Theme.textSecondary
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
+                            }
+
+                            TapHandler {
+                                onTapped: window.currentTabIndex = index
+                            }
+                        }
+                    }
                 }
             }
         }
